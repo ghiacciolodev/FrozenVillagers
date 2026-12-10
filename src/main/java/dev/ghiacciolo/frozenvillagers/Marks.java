@@ -37,6 +37,7 @@ final class Marks {
     final NamespacedKey physicsOff;
     final NamespacedKey restockedAt;
     final NamespacedKey homelessSince;
+    final NamespacedKey bredAt;
     final NamespacedKey demand;
     final NamespacedKey levelAttempt;
 
@@ -48,6 +49,7 @@ final class Marks {
         physicsOff = new NamespacedKey(plugin, "physics_off");
         restockedAt = new NamespacedKey(plugin, "restocked_at");
         homelessSince = new NamespacedKey(plugin, "homeless_since");
+        bredAt = new NamespacedKey(plugin, "bred_at");
         demand = new NamespacedKey(plugin, "demand");
         levelAttempt = new NamespacedKey(plugin, "level_attempt");
     }

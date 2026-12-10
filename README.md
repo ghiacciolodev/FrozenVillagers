@@ -130,7 +130,7 @@ These rules keep the rest of the game safe:
 
 - **iron farms**: their villagers have beds, so they are never surplus
 - **natural villages**: only a few villagers lack a bed, so the crowd is never big enough
-- **breeders**: the parents have beds and keep breeding. Only the surplus they produce is slowed down
+- **breeders**: the parents keep breeding. Breeding gives the free bed to the baby, so the parents often have no bed and no job, but a villager that had a baby in the last 2 Minecraft days is never slowed down. Only the surplus they produce is slowed down
 
 A surplus villager goes back to normal as soon as it finds a bed or a job, or when the crowd drops well below the limit. The limit to wake up is lower than the limit to slow down, so a crowd right at the limit doesn't flip every few seconds.
 
@@ -218,6 +218,7 @@ The reasons a villager is not optimized, as `/fv status` and `/fv scan` group th
 | never traded | Trade once, or `/fv freeze` it |
 | small crowd, homeless for a short time | Jobless villagers outside a big storage. They are slowed down once there are enough of them for long enough |
 | baby | Nothing: babies are never touched |
+| breeder | Nothing: it had a baby in the last 2 Minecraft days, so it keeps its AI to breed |
 | excluded by staff | `/fv auto` puts it back to automatic |
 | AI off by another plugin, NoAI by another plugin, NPC, ignore tag | Nothing, or `/fv adopt` for villagers of another optimizer |
 

@@ -19,6 +19,7 @@ import org.bukkit.Material;
 import org.bukkit.Raid;
 import org.bukkit.Tag;
 import org.bukkit.World;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Villager;
 import org.bukkit.entity.Villager.Profession;
 import org.bukkit.entity.memory.MemoryKey;
@@ -26,6 +27,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityBreedEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.raid.RaidTriggerEvent;
@@ -55,6 +57,9 @@ final class VillagerTracker implements Listener {
     // A surplus crowd has to shrink below this share of the threshold before
     // its villagers wake up, so a crowd right at the limit doesn't flip every check.
     private static final double CROWD_HYSTERESIS = 0.75;
+    // A villager that had a baby is never slowed down for two Minecraft days.
+    // Breeders pause when their beds are all taken, until night frees them.
+    private static final long BREEDER_TICKS = 48000;
 
     private final Plugin plugin;
     private final Marks marks;
@@ -267,6 +272,22 @@ final class VillagerTracker implements Listener {
         }
     }
 
+    // Remembers the parents, so they are never slowed down while they keep
+    // breeding. Also when the birth limit stops the baby: the limit is what
+    // holds the breeder back then, not the plugin's slowdown.
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBreed(EntityBreedEvent event) {
+        if (!(event.getEntity() instanceof Villager)) {
+            return;
+        }
+        long now = clock();
+        for (Entity parent : new Entity[] {event.getMother(), event.getFather()}) {
+            if (parent instanceof Villager villager) {
+                marks.setLong(villager, marks.bredAt, now);
+            }
+        }
+    }
+
     // A slowed down villager that gets hurt needs its AI to run away.
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent event) {
@@ -378,6 +399,8 @@ final class VillagerTracker implements Listener {
         } else if (bed) {
             why = new Why("has a bed", "it has a bed. Villagers with a bed are never touched,"
                     + " so iron farms and breeders keep working");
+        } else if ((why = whyBreeder(villager)) != null) {
+            // A breeder's parent often has no bed: the newborn takes the free one.
         } else if (!jobless) {
             why = whyNotTrapped(villager);
             if (why == null) {
@@ -425,6 +448,29 @@ final class VillagerTracker implements Listener {
         return null;
     }
 
+    /**
+     * For a villager without a bed: why it is a breeder's parent, or null.
+     *
+     * <p>Breeding gives the free bed to the baby, so the parents in a breeder
+     * often have no bed and no job, with their babies piling up next to them.
+     * Slowed down they would stop breeding: they can't pick up the food thrown
+     * to them and their AI is off for most of the time breeding takes.
+     */
+    private Why whyBreeder(Villager villager) {
+        long bredAt = marks.getLong(villager, marks.bredAt, Long.MIN_VALUE);
+        if (bredAt == Long.MIN_VALUE) {
+            return null;
+        }
+        long ago = Math.max(0, clock() - bredAt);
+        if (ago >= BREEDER_TICKS) {
+            marks.remove(villager, marks.bredAt);
+            return null;
+        }
+        return new Why("breeder", "it had a baby " + RestockWindows.formatTicks(ago)
+                + " ago. Villagers that had a baby in the last "
+                + RestockWindows.formatTicks(BREEDER_TICKS) + " are never slowed down, so breeders keep working");
+    }
+
     /** For a villager with a job and no bed: why it is not trapped, or null if it is. */
     private Why whyNotTrapped(Villager villager) {
         if (!settings.trappedEnabled) {
@@ -446,7 +492,7 @@ final class VillagerTracker implements Listener {
             return new Why("surplus off in the config", "it has no job and no bed, but surplus.enabled is false");
         }
         long since = marks.getLong(villager, marks.homelessSince, Long.MAX_VALUE);
-        long homeless = homelessClock() - since;
+        long homeless = clock() - since;
         if (homeless < settings.surplusGrace) {
             return new Why("homeless for a short time", "it has no job and no bed, but only for "
                     + RestockWindows.formatTicks(Math.max(0, homeless)) + ", surplus.grace is "
@@ -477,10 +523,11 @@ final class VillagerTracker implements Listener {
     }
 
     /**
-     * The clock for homeless_since. Every world has its own game time, so the
-     * main world's is used: a villager that changes world keeps a valid value.
+     * The clock for homeless_since and bred_at. Every world has its own game
+     * time, so the main world's is used: a villager that changes world keeps
+     * a valid value.
      */
-    private long homelessClock() {
+    private long clock() {
         return plugin.getServer().getWorlds().getFirst().getGameTime();
     }
 
@@ -505,8 +552,12 @@ final class VillagerTracker implements Listener {
 
         // When it lost its bed, for the surplus grace time. Written only when it changes.
         boolean stored = marks.has(villager, marks.homelessSince);
-        if (idle && !stored) {
-            marks.setLong(villager, marks.homelessSince, homelessClock());
+        if (idle && stored && marks.getLong(villager, marks.homelessSince, 0) > clock()) {
+            // Written by an older version with another world's clock: in the
+            // future here, so its grace would never end. Starts again from now.
+            marks.setLong(villager, marks.homelessSince, clock());
+        } else if (idle && !stored) {
+            marks.setLong(villager, marks.homelessSince, clock());
         } else if (!idle && stored) {
             marks.remove(villager, marks.homelessSince);
         }
