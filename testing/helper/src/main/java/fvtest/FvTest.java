@@ -28,6 +28,9 @@ public final class FvTest extends JavaPlugin {
     // The marker BubbleVillagers and VillagerOptimizer put on optimized villagers.
     private static final org.bukkit.NamespacedKey BV_MARK =
             org.bukkit.NamespacedKey.fromString("villageroptimizer:optimization-type");
+    // When FrozenVillagers saw the villager have a baby.
+    private static final org.bukkit.NamespacedKey BRED_AT =
+            org.bukkit.NamespacedKey.fromString("frozenvillagers:bred_at");
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
@@ -132,6 +135,26 @@ public final class FvTest extends JavaPlugin {
                 for (MerchantRecipe recipe : recipes) {
                     recipe.setUses(recipe.getMaxUses());
                 }
+            }
+            case "breed" -> {
+                // What Paper fires when two villagers have a baby: args[1] is
+                // the mother, args[2] the father.
+                Villager father = (Villager) getServer().selectEntities(sender, args[2]).getFirst();
+                Villager child = villager.getWorld().spawn(villager.getLocation(), Villager.class, v -> {
+                    v.setBaby();
+                    v.addScoreboardTag("fvt");
+                });
+                getServer().getPluginManager().callEvent(
+                        new org.bukkit.event.entity.EntityBreedEvent(child, villager, father, null, null, 0));
+            }
+            case "bredago" -> {
+                // Moves the last baby of a villager back in time by args[2] ticks.
+                long now = getServer().getWorlds().getFirst().getGameTime();
+                villager.getPersistentDataContainer().set(BRED_AT,
+                        org.bukkit.persistence.PersistentDataType.LONG, now - Long.parseLong(args[2]));
+            }
+            case "hasbred" -> {
+                return "bred=" + villager.getPersistentDataContainer().has(BRED_AT);
             }
             case "restock" -> {
                 return "restocked=" + plugin.restockIfDue(villager);

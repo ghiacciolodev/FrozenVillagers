@@ -130,7 +130,7 @@ These rules keep the rest of the game safe:
 
 - **iron farms**: their villagers have beds, so they are never surplus
 - **natural villages**: only a few villagers lack a bed, so the crowd is never big enough
-- **breeders**: the parents keep breeding. Breeding gives the free bed to the baby, so the parents often have no bed and no job, but a villager that had a baby in the last 2 Minecraft days is never slowed down. Only the surplus they produce is slowed down
+- **breeders**: the parents keep breeding. Breeding gives the free bed to the baby, so the parents often have no bed and no job, but a villager that had a baby in the last 2 Minecraft days is never slowed down (`surplus.protect-parents`). Only the surplus they produce is slowed down
 
 A surplus villager goes back to normal as soon as it finds a bed or a job, or when the crowd drops well below the limit. The limit to wake up is lower than the limit to slow down, so a crowd right at the limit doesn't flip every few seconds.
 
@@ -154,6 +154,7 @@ Vanilla villagers restock by walking to their workstation during work hours, whi
 
 - A click with full trades doesn't spend the window.
 - If several windows passed since the last restock, the villager restocks once.
+- The Nether has no time of its own, so villagers there follow the main world's time.
 - Setting the time backwards with `/time set` doesn't block restocks.
 - `restock.mode: reset-uses` refills the trades and keeps prices as they are. `vanilla` uses the vanilla restock, so trades used a lot get a bit more expensive, like in vanilla.
 - With `restock.require-workstation` only villagers whose workstation is still next to them restock.
@@ -243,6 +244,7 @@ surplus:
   crowd: 12
   grace: 6000
   disable-collisions: false
+  protect-parents: true
 births:
   enabled: false
   max-surplus: 24
@@ -257,15 +259,16 @@ restock:
 ```
 
 - `worlds`: worlds where the automatic features run. Empty means all. Staff freezes work everywhere.
-- `check-interval`: ticks between two checks of the same villager. At least 20.
+- `check-interval`: ticks between two checks of the same villager. From 20 to 1200.
 - `migration.adopt-other-optimizers`: adopt villagers optimized by BubbleVillagers, VillagerOptimizer or AntiVillagerLag on their own when their chunk loads, see [Switching](#switching-from-bubblevillagers-or-villageroptimizer).
 - `freeze.disable-physics`: frozen villagers also lose their physics (NoAI). Only for villagers standing on solid ground.
 - `freeze.max-command-radius`: the largest radius for `/fv freeze`, `unfreeze`, `auto` and `adopt`.
-- `pulse.cycle`, `pulse.active`: slowed down villagers have their AI for `active` ticks every `cycle` ticks.
+- `pulse.cycle`, `pulse.active`: slowed down villagers have their AI for `active` ticks every `cycle` ticks. `cycle` goes from 20 to 1200.
 - `trapped.enabled`: turn off the AI of [trapped villagers](#trapped-villagers).
 - `trapped.pulse`: pulse trapped villagers instead of keeping them asleep, as in earlier versions.
 - `surplus.enabled`, `crowd`, `grace`: slow down [surplus villagers](#surplus-villagers), with the crowd size and the ticks without a bed.
 - `surplus.disable-collisions`: turn off pushing between surplus villagers. Saves work in big crowds, but entity cramming no longer kills them, so a crowd can grow without limit. Use it together with the birth limit.
+- `surplus.protect-parents`: never slow down a villager that had a baby in the last 2 Minecraft days, so [breeders](#surplus-villagers) keep breeding. `false` handles the parents like any other villager, as before 1.2.0.
 - `births`: the [birth limit](#birth-limit).
 - `restock.times`: day times of the restock windows, from 0 (06:00) to 23999. 1000 is 07:00, 6000 is 12:00, 11000 is 17:00.
 - `restock.mode`: `reset-uses` or `vanilla`, see [Restocks](#restocks).

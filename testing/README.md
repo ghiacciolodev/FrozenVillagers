@@ -15,10 +15,11 @@ Never run the suite or the benchmark on a server with players. They build struct
   - hurt villagers waking up
   - villagers changed by other plugins: AI off, NoAI, item pickup off, `/fv adopt` with the BubbleVillagers marker, and adopting them on their own with `migration.adopt-other-optimizers`
   - staff commands: freeze, unfreeze, auto, physics, bad selectors
-  - restocks: the times, once per window, missed windows, `/time set` backwards, full trades, both modes, the workstation option, vanilla restocks and the dawn catch-up blocked without changing prices, normal villagers untouched
+  - restocks: the times, once per window, missed windows, `/time set` backwards, full trades, both modes, the workstation option, vanilla restocks and the dawn catch-up blocked without changing prices, normal villagers untouched, the Nether
   - level ups: pulsed, frozen and frozen without physics villagers, the new trades, no extra level afterwards, XP without a planned level up, master villagers
   - surplus: grace time, crowd size and hysteresis, beds, jobs, babies, nitwits, collisions, hurt villagers, waking up when a workstation is placed nearby
   - the birth limit: storage in other chunks, the radius, babies counting
+  - breeders: parents that had a baby keep their AI in a crowd, for 2 days after their last baby, and parents slowed down by an older version breeding again after an upgrade
   - config: world filter, warnings for bad values
   - chunk reloads, disabling the plugin, restarts, removing the plugin, and the plugin's own cost in `/fv status`
 - `benchmark.py`: builds the benchmark world and measures it.

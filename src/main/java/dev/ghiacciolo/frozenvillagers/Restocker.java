@@ -58,7 +58,8 @@ final class Restocker implements Listener {
             return;
         }
         if (!settings.restockMessage.isEmpty()) {
-            long ticks = settings.restockWindows.next(villager.getWorld().getFullTime()) - villager.getWorld().getFullTime();
+            long now = clock(villager.getWorld());
+            long ticks = settings.restockWindows.next(now) - now;
             String message = settings.restockMessage.replace("%next%", RestockWindows.formatTicks(ticks));
             event.getPlayer().sendMessage(MiniMessage.miniMessage().deserialize(message));
         }
@@ -133,16 +134,26 @@ final class Restocker implements Listener {
         if (!hasUsedTrades(villager)) {
             return "no trade has been used since the last restock";
         }
-        World world = villager.getWorld();
+        long now = clock(villager.getWorld());
         long last = marks.getLong(villager, marks.restockedAt, Long.MIN_VALUE);
-        if (!settings.restockWindows.isDue(last, world.getFullTime())) {
-            long ticks = settings.restockWindows.next(world.getFullTime()) - world.getFullTime();
+        if (!settings.restockWindows.isDue(last, now)) {
+            long ticks = settings.restockWindows.next(now) - now;
             return "it already restocked, the next restock is in " + RestockWindows.formatTicks(ticks);
         }
         if (settings.restockNeedsWorkstation && Workstations.find(villager, settings.workstationReach) == null) {
             return "its workstation is missing or too far";
         }
         return null;
+    }
+
+    /**
+     * The time the restock windows follow. The Nether has no clock of its own
+     * and its full time is always 0, so no window would ever pass there. Worlds
+     * like that use the main world's time.
+     */
+    private long clock(World world) {
+        long time = world.getFullTime();
+        return time != 0 ? time : plugin.getServer().getWorlds().getFirst().getFullTime();
     }
 
     private boolean restock(Villager villager) {
@@ -162,7 +173,7 @@ final class Restocker implements Listener {
         } finally {
             restocking = false;
         }
-        marks.setLong(villager, marks.restockedAt, villager.getWorld().getFullTime());
+        marks.setLong(villager, marks.restockedAt, clock(villager.getWorld()));
         // In vanilla mode the restock changed the demand on purpose.
         rememberDemand(villager);
         return true;

@@ -36,7 +36,7 @@ DEFAULTS = {
     'freeze': {'disable-physics': 'false', 'max-command-radius': 32},
     'pulse': {'cycle': 40, 'active': 8},
     'trapped': {'enabled': 'true', 'pulse': 'false'},
-    'surplus': {'enabled': 'true', 'crowd': 12, 'grace': 0, 'disable-collisions': 'false'},
+    'surplus': {'enabled': 'true', 'crowd': 12, 'grace': 0, 'disable-collisions': 'false', 'protect-parents': 'true'},
     'births': {'enabled': 'false', 'max-surplus': 6, 'radius': 64},
     'restock': {'enabled': 'true', 'times': '[1000, 6000, 11000]', 'mode': 'reset-uses',
                 'require-workstation': 'false', 'workstation-reach': 2.5, 'message': '""'},
@@ -522,6 +522,31 @@ def test_restock():
     config()
 
 
+def test_restock_nether():
+    # The Nether has no clock: its full time is always 0.
+    nether = 'execute in minecraft:the_nether run '
+    rc(nether + 'forceload add 0 0')
+    time.sleep(2)
+    rc(nether + 'fill 7 99 7 9 102 9 glass')
+    rc(nether + 'fill 8 100 8 8 101 8 air')
+    rc(nether + 'summon villager 8.5 100 8.5 {Tags:["nether","fvt"],PersistenceRequired:1b,'
+       'VillagerData:{profession:"minecraft:librarian",level:1,type:"minecraft:plains"},Xp:5}')
+    wait_checks()
+    check('nether: a villager in a cell is asleep', state('nether') == 'asleep (trapped)', inspect('nether'))
+    rc('time set 1500')
+    rc(f'fvtest use {sel("nether")}')
+    check('nether: first restock', restock('nether'))
+    rc(f'fvtest use {sel("nether")}')
+    check('nether: only once per window', not restock('nether'))
+    rc('time set 6000')
+    check('nether: restocks again at 12:00', restock('nether'))
+    rc(f'fvtest use {sel("nether")}')
+    rc('time add 24000')
+    check('nether: ...and the next day', restock('nether'))
+    rc(f'kill {sel("nether")}')
+    rc(nether + 'forceload remove 0 0')
+
+
 # ---------------------------------------------------------------- level up
 
 def wait_for(predicate, seconds):
@@ -715,6 +740,97 @@ def test_births():
     rc('kill @e[type=villager,tag=bt]')
 
 
+# ---------------------------------------------------------------- breeders
+
+# A breeder: the babies take the free beds, so the parents often have no bed
+# and no job, in a crowd of the surplus they produced.
+RX, RZ = 3100, 8
+
+
+def breeder_pen(parents_extra=''):
+    rc(f'fill {RX - 6} {Y} {RZ - 6} {RX + 6} {Y + 3} {RZ + 6} air')
+    rc(f'fill {RX - 5} {Y} {RZ - 5} {RX + 5} {Y} {RZ + 5} oak_fence')
+    rc(f'fill {RX - 4} {Y} {RZ - 4} {RX + 4} {Y} {RZ + 4} air')
+    for i in range(12):
+        dx, dz = i % 7 - 3, i // 7 + 2
+        rc(f'summon villager {RX + dx + 0.5} {Y} {RZ + dz + 0.5} {{Tags:["crowd","br","fvt"],PersistenceRequired:1b,'
+           f'VillagerData:{{profession:"minecraft:none",level:1,type:"minecraft:plains"}}}}')
+    for tag, dx in (('mom', -1), ('dad', 1)):
+        rc(f'summon villager {RX + dx + 0.5} {Y} {RZ - 2 + 0.5} {{Tags:["{tag}","br","fvt"],PersistenceRequired:1b,CanPickUpLoot:1b,'
+           f'VillagerData:{{profession:"minecraft:none",level:1,type:"minecraft:plains"}}{parents_extra}}}')
+
+
+def bred(tag):
+    return rc(f'fvtest hasbred {sel(tag)}') == 'bred=true'
+
+
+def test_breeders():
+    breeder_pen()
+    wait_checks()
+    check('parents that never had a baby are surplus in a crowd, like the rest',
+          state('mom') == 'pulsed (surplus)' and state('dad') == 'pulsed (surplus)', inspect('mom'))
+
+    rc(f'fvtest breed {sel("mom")} {sel("dad")}')
+    wait_checks()
+    check('when they have a baby both parents get their AI back',
+          state('mom') == 'normal' and state('dad') == 'normal', inspect('mom'))
+    check('.../fv inspect says they are breeders', 'breeder' in inspect('mom'), inspect('mom'))
+    v = q('mom')
+    check('...and they pick up food again', v.get('pickup') == 'true' and v.get('aware') == 'true', v)
+    check('...the rest of the crowd stays slowed down', state('crowd') == 'pulsed (surplus)', inspect('crowd'))
+    out = verdict('mom')
+    check('/fv check says a breeder is left alone', 'NOT' in out and 'breeder' in out, out)
+    config(surplus__protect_parents='false')
+    check('protect-parents false slows the parents down like the rest',
+          state('mom') == 'pulsed (surplus)' and state('dad') == 'pulsed (surplus)', inspect('mom'))
+    check('...but keeps their marker', bred('mom'))
+    config()
+    check('...and true protects them again', state('mom') == 'normal' and state('dad') == 'normal', inspect('mom'))
+
+    rc(f'fvtest bredago {sel("dad")} 47000')
+    rc(f'fvtest bredago {sel("mom")} 48000')
+    wait_checks()
+    check('a parent with its last baby under 2 days ago stays a breeder', state('dad') == 'normal', inspect('dad'))
+    check('2 days after its last baby a parent can be surplus again', state('mom') == 'pulsed (surplus)', inspect('mom'))
+    check('...and the old marker is removed', not bred('mom'))
+    rc('kill @e[type=villager,tag=br]')
+    rc(f'kill @e[type=villager,x={RX - 8},y={Y - 2},z={RZ - 8},dx=16,dy=8,dz=16]')
+
+    # Real vanilla breeding, starting from parents an older version slowed
+    # down: no marker, pulsed, item pickup off, with food in their inventory.
+    breeder_pen(',Inventory:[{id:"minecraft:bread",count:3}]')
+    wait_checks()
+    check('upgrade: parents stuck by the old bug are pulsed without a marker',
+          state('mom') == 'pulsed (surplus)' and not bred('mom'), inspect('mom'))
+    # Emptying the storage, as players do with lava when it is full.
+    rc('kill @e[type=villager,tag=crowd]')
+    wait_checks()
+    check('upgrade: emptying the storage wakes them up', state('mom') == 'normal' and state('dad') == 'normal',
+          inspect('mom'))
+    for dx in (-3, 0, 3):
+        rc(f'setblock {RX + dx} {Y} {RZ - 3} red_bed[part=head,facing=north]')
+        rc(f'setblock {RX + dx} {Y} {RZ - 2} red_bed[part=foot,facing=north]')
+    rc('time set 1000')
+    born = wait_for(lambda: 'passed' in rc(f'execute if entity @e[type=villager,tag=!fvt,x={RX},y={Y},z={RZ},'
+                                             f'distance=..12]'), 180)
+    check('upgrade: they have a real baby', born)
+    check('upgrade: ...and Paper\'s breed event marks both parents', bred('mom') and bred('dad'))
+    for dx in (-3, 0, 3):
+        rc(f'fill {RX + dx} {Y} {RZ - 3} {RX + dx} {Y} {RZ - 2} air')
+    rc(f'kill @e[type=villager,tag=!fvt,x={RX},y={Y},z={RZ},distance=..12]')
+    for i in range(12):
+        dx, dz = i % 7 - 3, i // 7 + 2
+        rc(f'summon villager {RX + dx + 0.5} {Y} {RZ + dz + 0.5} {{Tags:["crowd","br","fvt"],PersistenceRequired:1b,'
+           f'VillagerData:{{profession:"minecraft:none",level:1,type:"minecraft:plains"}}}}')
+    time.sleep(3)
+    wait_checks()
+    check('upgrade: with the storage full again the parents keep their AI',
+          state('mom') == 'normal' and state('dad') == 'normal', inspect('mom') + ' / ' + inspect('dad'))
+    check('upgrade: ...while the new surplus is slowed down', state('crowd') == 'pulsed (surplus)', inspect('crowd'))
+    rc('kill @e[type=villager,tag=br]')
+    rc(f'fill {RX - 6} {Y} {RZ - 6} {RX + 6} {Y + 3} {RZ + 6} air')
+
+
 # ---------------------------------------------------------------- config
 
 def test_config():
@@ -792,8 +908,8 @@ def after_restart():
     check('...excluded villagers stay excluded', 'excluded' in inspect('excl'))
 
 
-GROUPS = [test_trapped, test_damage, test_foreign, test_staff, test_restock, test_level_up,
-          test_surplus, test_births, test_config, test_chunk_reload, test_status, test_disable]
+GROUPS = [test_trapped, test_damage, test_foreign, test_staff, test_restock, test_restock_nether, test_level_up,
+          test_surplus, test_births, test_breeders, test_config, test_chunk_reload, test_status, test_disable]
 
 def after_removal():
     """Run with the plugin removed: only vanilla commands, on what was saved."""

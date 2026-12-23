@@ -399,7 +399,7 @@ final class VillagerTracker implements Listener {
         } else if (bed) {
             why = new Why("has a bed", "it has a bed. Villagers with a bed are never touched,"
                     + " so iron farms and breeders keep working");
-        } else if ((why = whyBreeder(villager)) != null) {
+        } else if (settings.surplusProtectsParents && (why = whyBreeder(villager)) != null) {
             // A breeder's parent often has no bed: the newborn takes the free one.
         } else if (!jobless) {
             why = whyNotTrapped(villager);

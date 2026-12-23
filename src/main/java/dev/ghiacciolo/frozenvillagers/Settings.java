@@ -33,6 +33,7 @@ final class Settings {
     final int surplusCrowd;
     final long surplusGrace;
     final boolean surplusDisablesCollisions;
+    final boolean surplusProtectsParents;
 
     final boolean birthsEnabled;
     final int birthsMaxSurplus;
@@ -84,6 +85,7 @@ final class Settings {
         surplusCrowd = atLeast(config, "surplus.crowd", 12, 2);
         surplusGrace = Math.max(0, config.getLong("surplus.grace", 6000));
         surplusDisablesCollisions = config.getBoolean("surplus.disable-collisions", false);
+        surplusProtectsParents = config.getBoolean("surplus.protect-parents", true);
 
         birthsEnabled = config.getBoolean("births.enabled", false);
         birthsMaxSurplus = atLeast(config, "births.max-surplus", 24, 1);

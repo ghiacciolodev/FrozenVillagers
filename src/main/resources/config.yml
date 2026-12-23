@@ -61,6 +61,12 @@ surplus:
   # Turn off pushing between surplus villagers. Saves work in big crowds, but
   # entity cramming no longer kills them, so a crowd can grow without limit.
   disable-collisions: false
+  # Breeding gives the free bed to the baby, so the parents in a breeder
+  # often have no bed and no job, next to the babies they made. Slowed down
+  # they would stop breeding. With true a villager that had a baby is never
+  # slowed down for 2 Minecraft days after its last one. With false the
+  # parents are handled like any other villager, as before 1.2.0.
+  protect-parents: true
 
 # Stops breeding when there is too much surplus around the parents, even if
 # it is stored in other chunks. No villager is ever removed.
